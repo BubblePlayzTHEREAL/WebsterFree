@@ -142,7 +142,113 @@ MACHINERY = [
     }
 ]
 
-RESPONSES = {"engine": ENGINE, "machinery": MACHINERY}
+# Regression fixtures for the dropped-dt-members bug (Nov 2026): "ca"
+# called-also notes, "uros" run-ons, "ri" run-ins, "bnw" name wraps, and
+# the {ds} date-sense token. Shapes from MW's published data-model docs.
+ABACA = [
+    {
+        "meta": {"id": "abaca", "src": "collegiate", "section": "alpha",
+                 "stems": ["abaca"], "offensive": False},
+        "hwi": {"hw": "abaca",
+                "prs": [{"ipa": "\u02cca-b\u0259-\u02c8k\u00e4", "sound": {"audio": "abaca01"}}]},
+        "fl": "noun",
+        "def": [
+            {
+                "sseq": [
+                    [
+                        ["sense", {
+                            "sn": "1",
+                            "dt": [
+                                ["text",
+                                 " {bc} a strong fiber obtained from the leafstalk of a banana ({it}Musa textilis{/it}) native to the Philippines "],
+                                ["ca", {"intro": "called also",
+                                        "cats": [
+                                            {"cat": "Manila hemp"},
+                                            {"cat": "abaca plant", "catref": {"ref": "abaca plant:1"}},
+                                        ]}],
+                            ],
+                        }],
+                    ]
+                ]
+            }
+        ],
+        "et": [["text", "from {it}abak\u00e1{/it}, the {it}abac\u00e1{/it} plant"]],
+        "date": "circa 1828",
+        "shortdef": ["a strong fiber obtained from the leafstalk of a banana"],
+    }
+]
+
+THREATENING = [
+    {
+        "meta": {"id": "threatening", "src": "collegiate", "section": "alpha",
+                 "stems": ["threatening"], "offensive": False},
+        "hwi": {"hw": "threat*en*ing",
+                "prs": [{"ipa": "\u02c8thre-t\u0259-ni\u014b", "sound": {"audio": "threat01"}}]},
+        "fl": "adjective",
+        "def": [
+            {
+                "sseq": [
+                    [
+                        ["sense", {
+                            "sn": "1",
+                            "dt": [["text",
+                                    " {bc} expressing or suggesting a threat of harm, danger, etc. "],
+                                   ["vis", [{"t": "received {wi}threatening{/wi} phone calls"}]]],
+                        }],
+                    ]
+                ],
+                "uros": [
+                    {"ure": "threat*en*ing*ly", "fl": "adverb",
+                     "utxt": [["vis", [{"t": "gestured {wi}threateningly{/wi}"}]]]},
+                ],
+            }
+        ],
+        "date": "before 12th century",
+        "shortdef": ["expressing or suggesting a threat"],
+    }
+]
+
+SET_MOCK = [
+    {
+        "meta": {"id": "set", "src": "collegiate", "section": "alpha",
+                 "stems": ["set"], "offensive": False},
+        "hwi": {"hw": "set", "prs": [{"ipa": "\u02c8set", "sound": {"audio": "set01"}}]},
+        "fl": "verb",
+        "def": [
+            {
+                "sseq": [
+                    [
+                        ["sense", {
+                            "sn": "1",
+                            "dt": [["text", " {bc} to cause to sit: place in or on a seat "]],
+                        }],
+                    ],
+                    [
+                        ["sense", {
+                            "sn": "2",
+                            "dt": [["text",
+                                    " {bc} over the islands of "],
+                                   ["ri", [["riw", {"rie": "Great Abaco"}],
+                                           ["text", " and "],
+                                           ["riw", {"rie": "Little Abaco"}]]]],
+                        }],
+                    ],
+                ]
+            }
+        ],
+        "et": [["text", "Middle English {it}setten{/it}"]],
+        "date": "before 12th century{ds|t|1|a|1}",
+        "shortdef": ["to cause to sit"],
+    }
+]
+
+RESPONSES = {
+    "engine": ENGINE,
+    "machinery": MACHINERY,
+    "abaca": ABACA,
+    "threatening": THREATENING,
+    "set": SET_MOCK,
+}
 
 
 class Handler(BaseHTTPRequestHandler):

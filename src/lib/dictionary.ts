@@ -10,6 +10,12 @@ export interface Definition {
   exampleSegments?: DefSegment[];
   synonyms?: string[];
   antonyms?: string[];
+  /**
+   * Undefined run-on words ("— threateningly adverb") attached to this sense
+   * (MW source only). Rendered after the definition, bold word + italic label.
+   */
+  runOns?: DefSegment[];
+  runOnsText?: string;
 }
 
 export interface DefSegment {
@@ -270,6 +276,11 @@ function mwTokenize(s: string, style: SegStyle, out: DefSegment[]): void {
       out.push({ text: "\n" });
       continue;
     }
+    if (name === "ds") {
+      // Date-sense token ({ds|t|1|a|1}) — pure metadata (t/i transitivity,
+      // sense numbers); MW's site outputs nothing for it.
+      continue;
+    }
 
     if (rest.startsWith("|") && (XREF_TAGS.has(name) || !hasMatchingClose(s, name, i))) {
       // Pipe-form tag: field 2 is the visible link text, field 3 (if any) the
@@ -480,6 +491,53 @@ function parseMwDt(dt: unknown): MwDtParse {
           mwTokenize(note[1], {}, result.segments);
         }
       }
+    } else if (tag === "ca" && isObj(val)) {
+      // Called-also note — "called also Manila hemp" (intro text + one or
+      // more cat words, each optionally a catref link to another entry).
+      // Rendered after a newline like MW's site does.
+      const ca = val as Record<string, unknown>;
+      const intro = typeof ca.intro === "string" ? ca.intro.trim() : "";
+      const cats = Array.isArray(ca.cats)
+        ? (ca.cats as unknown[]).filter(isObj)
+        : [];
+      if (intro || cats.length) {
+        const segs: DefSegment[] = [{ text: "\n" }];
+        if (intro) segs.push({ text: intro, italic: true }, { text: " " });
+        cats.forEach((cat, idx) => {
+          const c = cat as Record<string, unknown>;
+          const text = typeof c.cat === "string" ? c.cat.trim() : "";
+          const ref = isObj(c.catref) && typeof (c.catref as Record<string, unknown>).ref === "string"
+            ? ((c.catref as Record<string, unknown>).ref as string).split(":")[0].trim()
+            : undefined;
+          if (text) segs.push(ref ? { text, href: ref } : { text });
+          if (idx < cats.length - 1) segs.push({ text: ", " });
+        });
+        result.segments.push(...segs);
+      }
+    } else if (tag === "ri" && Array.isArray(val)) {
+      // Run-in text — defined words inline in the definition, mostly
+      // geographic ("... the islands of Great Abaco and Little Abaco").
+      // riw items are italic on m-w.com; keep them as plain words so
+      // nothing is lost.
+      for (const part of val) {
+        if (Array.isArray(part) && part.length >= 2) {
+          if (part[0] === "riw" && isObj(part[1])) {
+            const rie = (part[1] as Record<string, unknown>).rie;
+            if (typeof rie === "string" && rie.trim()) {
+              result.segments.push({ text: rie.trim(), italic: true });
+            }
+          } else if (part[0] === "text" && typeof part[1] === "string") {
+            mwTokenize(part[1], {}, result.segments);
+          }
+        }
+      }
+    } else if (tag === "bnw" && isObj(val)) {
+      // Biographical name wrap — keep the person's name.
+      const pn = (val as Record<string, unknown>).pname;
+      if (typeof pn === "string" && pn.trim()) {
+        const name = pn.trim().replace(/\*/g, "");
+        result.segments.push({ text: name });
+      }
     }
   }
   return result;
@@ -545,6 +603,48 @@ function parseMwSensePayload(payload: Record<string, unknown>): MwSenseParse {
     example: dt.example,
     exampleSegments: dt.exampleSegments,
   };
+}
+
+/**
+ * Parse one run-on word (uros) — the bolded derivatives listed after the
+ * senses, e.g. ure "threat*en*ing*ly" + fl "adverb". MW's site shows them
+ * as "threateningly adverb". Returns null when there is no displayable text.
+ */
+function parseMwRunOns(uros: unknown): { segments: DefSegment[]; text: string } | null {
+  if (!Array.isArray(uros)) return null;
+  const segs: DefSegment[] = [];
+  for (const u of uros) {
+    if (!isObj(u)) continue;
+    const ure = typeof u.ure === "string" ? u.ure.replace(/\*/g, "").trim() : "";
+    if (!ure) continue;
+    if (segs.length) segs.push({ text: "\n" });
+    segs.push({ text: ure, bold: true });
+    const fl = typeof u.fl === "string" ? u.fl.trim().toLowerCase() : "";
+    if (fl) segs.push({ text: " " }, { text: fl, italic: true });
+    // utxt holds only vis/uns; the example sentences are useful context.
+    if (Array.isArray(u.utxt)) {
+      for (const item of u.utxt) {
+        if (!Array.isArray(item) || item.length < 2) continue;
+        if (item[0] === "vis" && Array.isArray(item[1])) {
+          const first = (item[1] as unknown[]).find((v) => isObj(v) && typeof v.t === "string");
+          if (first) {
+            const exSegs = mwParse((first as { t: string }).t);
+            segs.push({ text: " " }, ...exSegs);
+          }
+        } else if (item[0] === "uns" && Array.isArray(item[1])) {
+          for (const note of item[1]) {
+            if (Array.isArray(note) && note[0] === "text" && typeof note[1] === "string") {
+              segs.push({ text: " — " });
+              mwTokenize(note[1], {}, segs);
+            }
+          }
+        }
+      }
+    }
+  }
+  if (!segs.length) return null;
+  const tidied = tidySegments(segs);
+  return { segments: tidied, text: segmentsToPlainText(tidied) };
 }
 
 function parseMwSenseSequence(sseq: unknown): MwSenseParse[] {
@@ -700,6 +800,18 @@ export function parseMwEntry(
             example: s.example,
             exampleSegments: s.exampleSegments,
           });
+        }
+      }
+      // Undefined run-ons ("— threateningly adverb") — appended to the end
+      // of this def block's definitions so the words are never lost.
+      const runOns = parseMwRunOns(d.uros);
+      if (runOns) {
+        const target =
+          definitions.find((x) => !x.runOns) ?? definitions[definitions.length - 1];
+        if (target) {
+          target.runOns = runOns.segments;
+          target.runOnsText = runOns.text;
+          if (runOns.text) target.definition = `${target.definition}\n${runOns.text}`;
         }
       }
     }

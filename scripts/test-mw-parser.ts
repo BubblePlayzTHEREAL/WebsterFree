@@ -506,5 +506,214 @@ check(
   'curly quotes “hello” and an unknown flimflam tag and an unclosed marker'
 );
 
+
+/* ------------------------------------------------------------------ */
+/* 7. Regression: dropped dt members — ca, uros, ri, bnw, ds            */
+/*    (live-site bug: "called also Manila hemp" and run-on words        */
+/*     were silently missing; {ds} letters leaked into dates)           */
+/* ------------------------------------------------------------------ */
+
+// abaca — "ca" called-also note (MW docs §2.10.6 example, entry "abaca").
+const abaca = parseMwEntry(
+  [
+    {
+      meta: { id: "abaca" },
+      hwi: { hw: "abaca" },
+      fl: "noun",
+      def: [
+        {
+          sseq: [
+            [
+              [
+                "sense",
+                {
+                  dt: [
+                    [
+                      "text",
+                      " {bc} a strong fiber obtained from the leafstalk of a banana ({it}Musa textilis{/it}) native to the Philippines ",
+                    ],
+                    [
+                      "ca",
+                      {
+                        intro: "called also",
+                        cats: [
+                          { cat: "Manila hemp" },
+                          { cat: "abaca plant", catref: { ref: "abaca plant:1" } },
+                        ],
+                      },
+                    ],
+                  ],
+                },
+              ],
+            ],
+          ],
+        },
+      ],
+    },
+  ],
+  null,
+  "abaca"
+);
+
+check(
+  "abaca: called-also note kept (was silently dropped)",
+  abaca.entry!.definitions[0].definition,
+  "a strong fiber obtained from the leafstalk of a banana (Musa textilis) native to the Philippines\ncalled also Manila hemp, abaca plant"
+);
+const abacaSegs = abaca.entry!.definitions[0].segments ?? [];
+const abacaCatref = abacaSegs.find((s) => s.text === "abaca plant");
+check(
+  "abaca: catref word is a blue link",
+  abacaCatref?.href,
+  "abaca plant"
+);
+check(
+  "abaca: 'Manila hemp' plain text (no href)",
+  abacaSegs.find((s) => s.text === "Manila hemp")?.href,
+  undefined
+);
+
+// threatening — "uros" undefined run-ons (MW docs example, entry "threatening").
+const threatening = parseMwEntry(
+  [
+    {
+      meta: { id: "threatening" },
+      hwi: { hw: "threat*en*ing" },
+      fl: "adjective",
+      def: [
+        {
+          sseq: [
+            [
+              [
+                "sense",
+                {
+                  dt: [
+                    ["text", " {bc} expressing or suggesting a threat of harm, danger, etc. "],
+                  ],
+                },
+              ],
+            ],
+          ],
+          uros: [
+            {
+              ure: "threat*en*ing*ly",
+              fl: "adverb",
+              utxt: [["vis", [{ t: "gestured {wi}threateningly{/wi}" }]]],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  null,
+  "threatening"
+);
+
+check(
+  "threatening: run-on kept with italic label (was dropped)",
+  threatening.entry!.definitions[0].runOnsText,
+  "threateningly adverb gestured threateningly"
+);
+const runOnSegs = threatening.entry!.definitions[0].runOns ?? [];
+check(
+  "threatening: run-on word is bold",
+  runOnSegs.find((s) => s.text === "threateningly")?.bold,
+  true
+);
+check(
+  "threatening: run-on fl italic",
+  runOnSegs.find((s) => s.text === "adverb")?.italic,
+  true
+);
+
+// ri — run-in defined words (MW docs §2.10.6 example, entry "above").
+const above = parseMwEntry(
+  [
+    {
+      meta: { id: "above" },
+      fl: "preposition",
+      def: [
+        {
+          sseq: [
+            [
+              [
+                "sense",
+                {
+                  dt: [
+                    ["text", " {bc} over the islands of "],
+                    ["ri", [["riw", { rie: "Great Abaco" }], ["text", " and "], ["riw", { rie: "Little Abaco" }]]],
+                  ],
+                },
+              ],
+            ],
+          ],
+        },
+      ],
+    },
+  ],
+  null,
+  "above"
+);
+check(
+  "above: ri run-in words kept (were dropped)",
+  above.entry!.definitions[0].definition,
+  "over the islands of Great Abaco and Little Abaco"
+);
+
+// bnw — biographical name wrap (MW docs §2.10.6 example shape).
+const dodgson = parseMwEntry(
+  [
+    {
+      meta: { id: "Dodgson" },
+      fl: "biographical name",
+      def: [
+        {
+          sseq: [
+            [
+              [
+                "sense",
+                {
+                  dt: [
+                    ["text", " {bc} "],
+                    ["bnw", { pname: "Charles Lut*widge", sname: "1832-1898" }],
+                  ],
+                },
+              ],
+            ],
+          ],
+        },
+      ],
+    },
+  ],
+  null,
+  "Dodgson"
+);
+check(
+  "Dodgson: bnw name kept, asterisks stripped (was dropped)",
+  dodgson.entry!.definitions[0].definition,
+  "Charles Lutwidge"
+);
+
+// ds — date-sense token must output nothing (leaked 't'/'1' before).
+const dsmock = parseMwEntry(
+  [
+    {
+      meta: { id: "set" },
+      fl: "verb",
+      date: "before 12th century{ds|t|1|a|1}",
+      def: [
+        { sseq: [[["sense", { dt: [["text", " {bc} to cause to sit "]] }]]] },
+      ],
+    },
+  ],
+  null,
+  "set"
+);
+check(
+  "set: {ds} fields no longer leak into firstKnownUse",
+  dsmock.entry!.firstKnownUse,
+  "before 12th century"
+);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

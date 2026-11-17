@@ -50,6 +50,8 @@ interface Definition {
   exampleSegments?: DefSegment[]
   synonyms?: string[]
   antonyms?: string[]
+  runOns?: DefSegment[]
+  runOnsText?: string
 }
 
 interface DictionaryEntry {
@@ -807,6 +809,15 @@ function EntryView({
                     onPick={onPick}
                   />
                 </p>
+                {d.runOns && d.runOns.length > 0 && (
+                  <p className="text-stone-800 leading-relaxed">
+                    <SegmentedText
+                      segments={d.runOns}
+                      fallback={d.runOnsText ?? ''}
+                      onPick={onPick}
+                    />
+                  </p>
+                )}
                 {d.example && (
                   <p className="text-stone-600 italic border-l-2 border-stone-200 pl-3 text-sm leading-relaxed">
                     &ldquo;
