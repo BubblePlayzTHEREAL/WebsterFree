@@ -60,6 +60,7 @@ interface DictionaryEntry {
   phonetics?: { text?: string; audio?: string }[]
   partOfSpeech: string
   definitions: Definition[]
+  partsOfSpeech?: { partOfSpeech: string; definitions: Definition[] }[]
   synonyms?: string[]
   antonyms?: string[]
   etymology?: string
@@ -702,6 +703,28 @@ function EntryView({
   onPick: (word: string) => void
 }) {
   const displayWord = titleCase(entry.word)
+  const partsOfSpeech = entry.partsOfSpeech?.length
+    ? entry.partsOfSpeech
+    : [{ partOfSpeech: entry.partOfSpeech, definitions: entry.definitions }]
+  const partOfSpeechLabels = Array.from(
+    new Set(partsOfSpeech.map((part) => part.partOfSpeech))
+  )
+  const synonyms = Array.from(
+    new Set([
+      ...(entry.synonyms ?? []),
+      ...partsOfSpeech.flatMap((part) =>
+        part.definitions.flatMap((definition) => definition.synonyms ?? [])
+      ),
+    ])
+  )
+  const antonyms = Array.from(
+    new Set([
+      ...(entry.antonyms ?? []),
+      ...partsOfSpeech.flatMap((part) =>
+        part.definitions.flatMap((definition) => definition.antonyms ?? [])
+      ),
+    ])
+  )
   const playAudio = () => {
     if (entry.audioUrl) {
       try {
@@ -748,9 +771,14 @@ function EntryView({
           </TooltipProvider>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Badge className="bg-stone-100 text-stone-700 hover:bg-stone-100">
-            {entry.partOfSpeech}
-          </Badge>
+          {partOfSpeechLabels.map((partOfSpeech) => (
+            <Badge
+              key={partOfSpeech}
+              className="bg-stone-100 text-stone-700 hover:bg-stone-100"
+            >
+              {partOfSpeech}
+            </Badge>
+          ))}
           {entry.origin && (
             <Badge variant="outline" className="border-stone-300 text-stone-600">
               <Languages className="h-3 w-3 mr-1" />
@@ -795,59 +823,70 @@ function EntryView({
       {/* Definitions */}
       <section>
         <SectionTitle icon={<Layers className="h-4 w-4" />} title="Definitions" />
-        <ol className="mt-4 space-y-5">
-          {entry.definitions.map((d, i) => (
-            <li key={i} className="flex gap-4">
-              <span className="grid place-items-center h-7 min-w-7 rounded-full bg-stone-100 text-stone-700 text-xs font-semibold mt-0.5">
-                {i + 1}
-              </span>
-              <div className="flex-1 space-y-2">
-                <p className="text-stone-800 leading-relaxed">
-                  <SegmentedText
-                    segments={d.segments}
-                    fallback={d.definition}
-                    onPick={onPick}
-                  />
-                </p>
-                {d.runOns && d.runOns.length > 0 && (
-                  <p className="text-stone-800 leading-relaxed">
-                    <SegmentedText
-                      segments={d.runOns}
-                      fallback={d.runOnsText ?? ''}
-                      onPick={onPick}
-                    />
-                  </p>
-                )}
-                {d.example && (
-                  <p className="text-stone-600 italic border-l-2 border-stone-200 pl-3 text-sm leading-relaxed">
-                    &ldquo;
-                    <SegmentedText
-                      segments={d.exampleSegments}
-                      fallback={d.example}
-                    />
-                    &rdquo;
-                  </p>
-                )}
-                {(d.synonyms?.length || d.antonyms?.length) && (
-                  <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm pt-1">
-                    {d.synonyms && d.synonyms.length > 0 && (
-                      <div>
-                        <span className="text-stone-500">Synonyms: </span>
-                        <span className="text-[#b32500]">{d.synonyms.join(', ')}</span>
-                      </div>
-                    )}
-                    {d.antonyms && d.antonyms.length > 0 && (
-                      <div>
-                        <span className="text-stone-500">Antonyms: </span>
-                        <span className="text-stone-700">{d.antonyms.join(', ')}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </li>
+        <div className="mt-4 space-y-6">
+          {partsOfSpeech.map((part) => (
+            <div key={part.partOfSpeech}>
+              {partsOfSpeech.length > 1 && (
+                <h3 className="mb-3 text-sm font-semibold capitalize text-stone-600">
+                  {part.partOfSpeech}
+                </h3>
+              )}
+              <ol className="space-y-5">
+                {part.definitions.map((d, i) => (
+                  <li key={i} className="flex gap-4">
+                    <span className="grid place-items-center h-7 min-w-7 rounded-full bg-stone-100 text-stone-700 text-xs font-semibold mt-0.5">
+                      {i + 1}
+                    </span>
+                    <div className="flex-1 space-y-2">
+                      <p className="text-stone-800 leading-relaxed">
+                        <SegmentedText
+                          segments={d.segments}
+                          fallback={d.definition}
+                          onPick={onPick}
+                        />
+                      </p>
+                      {d.runOns && d.runOns.length > 0 && (
+                        <p className="text-stone-800 leading-relaxed">
+                          <SegmentedText
+                            segments={d.runOns}
+                            fallback={d.runOnsText ?? ''}
+                            onPick={onPick}
+                          />
+                        </p>
+                      )}
+                      {d.example && (
+                        <p className="text-stone-600 italic border-l-2 border-stone-200 pl-3 text-sm leading-relaxed">
+                          &ldquo;
+                          <SegmentedText
+                            segments={d.exampleSegments}
+                            fallback={d.example}
+                          />
+                          &rdquo;
+                        </p>
+                      )}
+                      {(d.synonyms?.length || d.antonyms?.length) && (
+                        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm pt-1">
+                          {d.synonyms && d.synonyms.length > 0 && (
+                            <div>
+                              <span className="text-stone-500">Synonyms: </span>
+                              <span className="text-[#b32500]">{d.synonyms.join(', ')}</span>
+                            </div>
+                          )}
+                          {d.antonyms && d.antonyms.length > 0 && (
+                            <div>
+                              <span className="text-stone-500">Antonyms: </span>
+                              <span className="text-stone-700">{d.antonyms.join(', ')}</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
           ))}
-        </ol>
+        </div>
       </section>
 
       {/* In context */}
@@ -890,18 +929,18 @@ function EntryView({
 
       {/* Synonyms / Antonyms / Rhymes */}
       <section className="grid gap-6 sm:grid-cols-2">
-        {entry.synonyms && entry.synonyms.length > 0 && (
+        {synonyms.length > 0 && (
           <WordGroup
             title="Synonyms"
-            words={entry.synonyms}
+            words={synonyms}
             onPick={onPick}
             colorClass="text-[#b32500] hover:bg-[#fff4e6] border-[#b32500]/30"
           />
         )}
-        {entry.antonyms && entry.antonyms.length > 0 && (
+        {antonyms.length > 0 && (
           <WordGroup
             title="Antonyms"
-            words={entry.antonyms}
+            words={antonyms}
             onPick={onPick}
             colorClass="text-stone-700 hover:bg-stone-100 border-stone-300"
           />

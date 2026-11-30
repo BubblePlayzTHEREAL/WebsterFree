@@ -35,6 +35,12 @@ Return STRICT JSON in EXACTLY this shape (no extra keys, no trailing commas, no 
       "antonyms": ["antonym1"]
     }
   ],
+  "partsOfSpeech": [
+    {
+      "partOfSpeech": "noun",
+      "definitions": [{"definition": "A meaning that applies when used as a noun."}]
+    }
+  ],
   "synonyms": ["flat list of 4-8 synonyms"],
   "antonyms": ["flat list of 0-4 antonyms"],
   "etymology": "1-3 sentences on the origin of the word, including source languages and meaning of the root.",
@@ -50,6 +56,7 @@ Critical rules:
 - "inContext" MUST be a single string. NOT an array.
 - "synonyms", "antonyms", "rhymes" MUST be arrays of strings.
 - "partOfSpeech" MUST be present as a string.
+- Include every applicable part of speech in "partsOfSpeech" (for example noun, verb, and adjective), with definitions grouped under the correct part of speech.
 - "phonetic" MUST be present as a string with IPA.
 - Definitions must be in your own dictionary voice, NOT copied from Merriam-Webster or any other publisher.
 - 2-5 senses in "definitions", ordered from most common to least common.

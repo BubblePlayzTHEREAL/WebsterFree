@@ -147,8 +147,8 @@
 
 /* Selection — network standard */
 ::selection {
-  background: var(--accent-soft);
-  color: var(--ink);
+  background: var(--accent);
+  color: #1a1a1a;
 }
 
 /* Scrollbar — network standard */
@@ -169,8 +169,8 @@
 
 /* Selection — network standard */
 ::selection {
-  background: var(--accent-soft);
-  color: var(--ink);
+  background: var(--accent);
+  color: #1a1a1a;
 }
 
 /* Scrollbar — network standard */
@@ -205,7 +205,8 @@
 
 /* Selection — network standard */
 ::selection {
-  background: var(--accent-soft);
+  background: var(--accent);
+  color: #1a1a1a;
 }
 
 /* Scrollbar — network standard */

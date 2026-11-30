@@ -35,6 +35,7 @@ export interface DictionaryEntry {
   phonetics?: { text?: string; audio?: string }[];
   partOfSpeech: string;
   definitions: Definition[];
+  partsOfSpeech?: { partOfSpeech: string; definitions: Definition[] }[];
   synonyms?: string[];
   antonyms?: string[];
   etymology?: string;
@@ -71,9 +72,9 @@ export function normalize(raw: unknown): DictionaryEntry | null {
     typeof r.word === "string" ? r.word.trim().toLowerCase() : "";
   if (!word) return null;
 
-  let definitions: Definition[] = [];
-  if (Array.isArray(r.definitions)) {
-    definitions = (r.definitions as unknown[])
+  const parseDefinitions = (value: unknown): Definition[] => {
+    if (!Array.isArray(value)) return [];
+    return value
       .map((d: unknown): Definition | null => {
         if (typeof d === "string") {
           const trimmed = d.trim();
@@ -96,11 +97,27 @@ export function normalize(raw: unknown): DictionaryEntry | null {
         return null;
       })
       .filter((d: Definition | null): d is Definition => d !== null && !!d.definition);
-  } else if (typeof r.definitions === "string" && r.definitions.trim()) {
+  };
+  let definitions = parseDefinitions(r.definitions);
+  if (definitions.length === 0 && typeof r.definitions === "string" && r.definitions.trim()) {
     definitions = [{ definition: r.definitions.trim() }];
   }
 
   if (definitions.length === 0) return null;
+
+  const partsOfSpeech = Array.isArray(r.partsOfSpeech)
+    ? r.partsOfSpeech
+        .map((part: unknown): { partOfSpeech: string; definitions: Definition[] } | null => {
+          if (!part || typeof part !== "object") return null;
+          const value = part as Record<string, unknown>;
+          if (typeof value.partOfSpeech !== "string" || !value.partOfSpeech.trim()) return null;
+          const partDefinitions = parseDefinitions(value.definitions);
+          return partDefinitions.length > 0
+            ? { partOfSpeech: value.partOfSpeech.trim().toLowerCase(), definitions: partDefinitions }
+            : null;
+        })
+        .filter((part): part is { partOfSpeech: string; definitions: Definition[] } => part !== null)
+    : [];
 
   let phonetic: string | undefined;
   if (typeof r.phonetic === "string" && r.phonetic.trim()) {
@@ -137,6 +154,7 @@ export function normalize(raw: unknown): DictionaryEntry | null {
       : undefined,
     partOfSpeech,
     definitions,
+    partsOfSpeech: partsOfSpeech.length > 0 ? partsOfSpeech : undefined,
     synonyms: asStrArr(r.synonyms),
     antonyms: asStrArr(r.antonyms),
     etymology:
@@ -734,23 +752,23 @@ function parseMwThesaurusSynonyms(entry: any): {
   collectTop("ant_list", allAnt);
 
   if (allSyn.length) {
-    result.synonyms = Array.from(new Set(allSyn.map((w) => w.toLowerCase()))).slice(0, 12);
+    result.synonyms = Array.from(new Set(allSyn.map((w) => w.toLowerCase())));
   }
   if (allAnt.length) {
-    result.antonyms = Array.from(new Set(allAnt.map((w) => w.toLowerCase()))).slice(0, 8);
+    result.antonyms = Array.from(new Set(allAnt.map((w) => w.toLowerCase())));
   }
   return result;
 }
 
-function pickThesaurusForWord(thesJson: unknown, word: string): any | null {
-  if (!Array.isArray(thesJson) || thesJson.length === 0) return null;
-  if (typeof thesJson[0] === "string") return null;
+function pickThesaurusEntriesForWord(thesJson: unknown, word: string): any[] {
+  if (!Array.isArray(thesJson) || thesJson.length === 0) return [];
+  if (typeof thesJson[0] === "string") return [];
   const lower = word.toLowerCase();
-  const matching = (thesJson as any[]).find(
+  const matching = (thesJson as any[]).filter(
     (e) => isObj(e) && isObj(e.meta) && typeof e.meta.id === "string" &&
       e.meta.id.toLowerCase().split(":")[0] === lower
   );
-  return matching ?? (thesJson as any[])[0];
+  return matching.length > 0 ? matching : [thesJson[0]];
 }
 
 /**
@@ -768,12 +786,41 @@ export function parseMwEntry(
   if (!Array.isArray(dictJson) || dictJson.length === 0) return { entry: null };
 
   const lowerQuery = queriedWord.toLowerCase();
-  const matchingEntry = (dictJson as any[]).find(
+  const matchingEntries = (dictJson as any[]).filter(
     (e) => isObj(e) && isObj(e.meta) && typeof e.meta.id === "string" &&
       e.meta.id.toLowerCase().split(":")[0] === lowerQuery
   );
-  const entry: any = matchingEntry ?? dictJson[0];
-  if (!isObj(entry)) return { entry: null };
+  const candidates = matchingEntries.length > 0 ? matchingEntries : [dictJson[0]];
+  const entries = candidates
+    .map((candidate) => parseMwEntryRecord(candidate, thesJson, queriedWord))
+    .filter((entry): entry is DictionaryEntry => entry !== null);
+  if (entries.length === 0) return { entry: null };
+
+  const partsOfSpeech: { partOfSpeech: string; definitions: Definition[] }[] = [];
+  for (const entry of entries) {
+    let group = partsOfSpeech.find((item) => item.partOfSpeech === entry.partOfSpeech);
+    if (!group) {
+      group = { partOfSpeech: entry.partOfSpeech, definitions: [] };
+      partsOfSpeech.push(group);
+    }
+    group.definitions.push(...entry.definitions);
+  }
+
+  return {
+    entry: {
+      ...entries[0],
+      definitions: partsOfSpeech[0].definitions,
+      partsOfSpeech,
+    },
+  };
+}
+
+function parseMwEntryRecord(
+  entry: unknown,
+  thesJson: unknown | null,
+  queriedWord: string
+): DictionaryEntry | null {
+  if (!isObj(entry)) return null;
 
   const meta = isObj(entry.meta) ? entry.meta : {};
   const wordId = typeof meta.id === "string"
@@ -821,15 +868,15 @@ export function parseMwEntry(
       .filter((s) => typeof s === "string" && s.trim())
       .map((s) => ({ definition: stripInlineMarkup(s) }));
   }
-  if (definitions.length === 0) return { entry: null };
+  if (definitions.length === 0) return null;
 
-  const thesEntry = pickThesaurusForWord(thesJson, queriedWord);
-  let synonyms: string[] | undefined;
-  let antonyms: string[] | undefined;
-  if (thesEntry) {
-    const t = parseMwThesaurusSynonyms(thesEntry);
-    synonyms = t.synonyms;
-    antonyms = t.antonyms;
+  const thesEntries = pickThesaurusEntriesForWord(thesJson, queriedWord);
+  const synonyms = new Set<string>();
+  const antonyms = new Set<string>();
+  for (const thesEntry of thesEntries) {
+    const thesaurusWords = parseMwThesaurusSynonyms(thesEntry);
+    thesaurusWords.synonyms?.forEach((word) => synonyms.add(word));
+    thesaurusWords.antonyms?.forEach((word) => antonyms.add(word));
   }
 
   let etymology: string | undefined;
@@ -859,8 +906,8 @@ export function parseMwEntry(
     phonetics: prs.map((p) => ({ text: p.ipa, audio: p.audioUrl })),
     partOfSpeech,
     definitions,
-    synonyms,
-    antonyms,
+    synonyms: synonyms.size > 0 ? [...synonyms] : undefined,
+    antonyms: antonyms.size > 0 ? [...antonyms] : undefined,
     etymology,
     etymologySegments,
     origin: undefined,
@@ -868,7 +915,7 @@ export function parseMwEntry(
     audioUrl,
     source: "merriam-webster",
   };
-  return { entry: result };
+  return result;
 }
 
 export async function fetchMwDictionary(word: string, dictKey: string): Promise<unknown> {
@@ -1455,6 +1502,7 @@ export interface ParsedWiktionaryEntry {
   word: string;
   partOfSpeech: string;
   definitions: Definition[];
+  partsOfSpeech: { partOfSpeech: string; definitions: Definition[] }[];
   phonetic?: string;
   audioFilenames: string[];
   etymology?: string;
@@ -1479,14 +1527,12 @@ export function parseWikitextEntry(
 
   const subs = splitSubsections(english);
 
-  let partOfSpeech = "unknown";
   let phonetic: string | undefined;
   let audioFilenames: string[] = [];
   let etymology: string | undefined;
-  let definitions: Definition[] = [];
+  const partsOfSpeech: { partOfSpeech: string; definitions: Definition[] }[] = [];
   const allSynonyms: string[] = [];
   const allAntonyms: string[] = [];
-  let currentDefinition: Definition | null = null;
 
   for (const sub of subs) {
     const title = sub.title.toLowerCase().trim();
@@ -1508,14 +1554,6 @@ export function parseWikitextEntry(
 
     const posMatch = POS_SECTIONS.get(title);
     if (posMatch) {
-      // If we've already collected definitions from a previous POS section
-      // (e.g. Verb came before Noun), skip subsequent POS sections so we
-      // don't mix verb and noun senses under a single POS label.
-      if (definitions.length > 0) {
-        continue;
-      }
-      partOfSpeech = posMatch;
-
       // Templates like {{syn|en|foo|bar}} at section level
       for (const s of extractSynAntTemplates(sub.body, "syn")) {
         if (!allSynonyms.includes(s)) allSynonyms.push(s);
@@ -1536,6 +1574,8 @@ export function parseWikitextEntry(
 
       // Walk lines, collecting # definitions and #: examples
       const lines = sub.body.split("\n");
+      const definitions: Definition[] = [];
+      let currentDefinition: Definition | null = null;
       const flushCurrent = () => {
         if (currentDefinition) {
           definitions.push(currentDefinition);
@@ -1623,19 +1663,28 @@ export function parseWikitextEntry(
         }
       }
       flushCurrent();
+      if (definitions.length > 0) {
+        const existing = partsOfSpeech.find((item) => item.partOfSpeech === posMatch);
+        if (existing) existing.definitions.push(...definitions);
+        else partsOfSpeech.push({ partOfSpeech: posMatch, definitions });
+      }
     }
   }
 
-  if (definitions.length === 0) {
+  if (partsOfSpeech.length === 0) {
     // Fallback: take the first paragraph of the section as a definition
     const plain = stripWikitext(english);
     const firstPara = plain.split(/\n\n/).find((p) => p.trim().length > 0);
     if (firstPara) {
-      definitions = [{ definition: firstPara.trim() }];
+      partsOfSpeech.push({
+        partOfSpeech: "unknown",
+        definitions: [{ definition: firstPara.trim() }],
+      });
     } else {
       return null;
     }
   }
+  const definitions = partsOfSpeech.flatMap((part) => part.definitions);
 
   // Try to find a "first known use" hint in etymology (best-effort).
   let firstKnownUse: string | undefined;
@@ -1646,8 +1695,9 @@ export function parseWikitextEntry(
 
   return {
     word: queriedWord.toLowerCase(),
-    partOfSpeech,
+    partOfSpeech: partsOfSpeech[0].partOfSpeech,
     definitions,
+    partsOfSpeech,
     phonetic,
     audioFilenames,
     etymology,
@@ -1682,6 +1732,7 @@ export async function buildEntryFromWiktionary(
     })),
     partOfSpeech: parsed.partOfSpeech,
     definitions: parsed.definitions,
+    partsOfSpeech: parsed.partsOfSpeech,
     synonyms: parsed.synonyms.length ? parsed.synonyms : undefined,
     antonyms: parsed.antonyms.length ? parsed.antonyms : undefined,
     etymology: parsed.etymology,

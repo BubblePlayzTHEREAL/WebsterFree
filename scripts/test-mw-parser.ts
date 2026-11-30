@@ -715,5 +715,58 @@ check(
   "before 12th century"
 );
 
+const allSynonyms = Array.from({ length: 14 }, (_, i) => `synonym${i + 1}`);
+const allAntonyms = Array.from({ length: 9 }, (_, i) => `antonym${i + 1}`);
+const makeThesaurusEntry = (
+  id: string,
+  synonyms: string[],
+  antonyms: string[]
+) => ({
+  meta: { id },
+  def: [
+    {
+      sseq: [[[
+        "sense",
+        {
+          syn_list: [synonyms.map((wd) => ({ wd }))],
+          ant_list: [antonyms.map((wd) => ({ wd }))],
+        },
+      ]]],
+    },
+  ],
+});
+const multiPartOfSpeech = parseMwEntry(
+  ["noun", "verb", "adjective"].map((fl, i) => ({
+    meta: { id: `bright:${i + 1}` },
+    fl,
+    def: [
+      {
+        sseq: [[[
+          "sense",
+          { dt: [["text", ` {bc} bright as a ${fl} `]] },
+        ]]],
+      },
+    ],
+  })),
+  [
+    makeThesaurusEntry("bright:noun", allSynonyms, allAntonyms),
+    makeThesaurusEntry("bright:verb", ["glow"], ["dim"]),
+  ],
+  "bright"
+);
+check(
+  "bright: all matching parts of speech are retained",
+  multiPartOfSpeech.entry!.partsOfSpeech?.map((part) => part.partOfSpeech),
+  ["noun", "verb", "adjective"]
+);
+check(
+  "bright: synonyms and antonyms from all thesaurus entries are retained",
+  [
+    multiPartOfSpeech.entry!.synonyms?.length,
+    multiPartOfSpeech.entry!.antonyms?.length,
+  ],
+  [15, 10]
+);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
