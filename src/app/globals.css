@@ -206,7 +206,6 @@
 /* Selection — network standard */
 ::selection {
   background: var(--accent-soft);
-  color: var(--ink);
 }
 
 /* Scrollbar — network standard */
