@@ -17,7 +17,8 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Lexica — The Ad-Free Dictionary",
+  title: "Lexica — Ad-Free Dictionary",
+  applicationName: "Lexica",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -33,14 +34,18 @@ export const metadata: Metadata = {
     "apple-mobile-web-app-capable": "yes",
   },
   description:
-    "Definitions, IPA pronunciation, word origins, synonyms, antonyms, and a daily word.",
+    "Lexica, the ad-free dictionary with definitions, IPA pronunciation, word origins, synonyms, antonyms, and a daily word.",
   keywords: [
     "dictionary",
     "ad-free",
+    "merriam webster",
+    "merriam",
+    "webster",
     "definitions",
     "etymology",
     "synonyms",
     "word of the day",
+    "lexica"
   ],
   authors: [{ name: "Lexica" }],
   icons: {
@@ -96,6 +101,18 @@ export default function RootLayout({
         className={`${dmSans.variable} ${playfair.variable} antialiased bg-background text-foreground`}
       >
         <script defer src="/_vercel/insights/script.js" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: "Lexica",
+              alternateName: "Lexica Dictionary",
+              url: "https://dictionary.ddylongneck.com/",
+            }),
+          }}
+        />
         {children}
         <Toaster />
         <PwaBridge />
