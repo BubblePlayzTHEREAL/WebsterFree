@@ -1,7 +1,7 @@
 {
   "name": "Lexica — The Ad-Free Dictionary",
   "short_name": "Lexica",
-  "description": "A clean, ad-free English dictionary: definitions, IPA pronunciations, etymology, synonyms, and a daily featured word.",
+  "description": "An English dictionary with definitions, IPA pronunciation, word origins, synonyms, and a daily word.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

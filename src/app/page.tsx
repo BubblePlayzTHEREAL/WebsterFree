@@ -382,15 +382,11 @@ export default function Home() {
         <section className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 pt-10 sm:pt-16 pb-8">
           <div className="text-center max-w-2xl mx-auto">
             <h1 className="font-serif text-4xl sm:text-5xl tracking-tight text-[#1a1a1a]">
-              The dictionary,
-              <br />
-              <span className="text-[#b32500]">without the noise.</span>
+              Lexica
             </h1>
             <p className="mt-4 text-stone-600 text-base sm:text-lg leading-relaxed">
-              Look up any English word. Real definitions, IPA pronunciations,
-              etymology, synonyms, antonyms, and a daily featured word — all
-              in a clean, ad-free reader. No banners, no tracking, no
-              interruptions.
+              Definitions, IPA pronunciation, word origins, synonyms, and
+              antonyms. No ads or popups.
             </p>
           </div>
 
@@ -439,7 +435,7 @@ export default function Home() {
                   )}
                 </CardTitle>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  A new word, every day, picked by the editor.
+                  A different word each day.
                 </p>
               </div>
             </CardHeader>
@@ -582,12 +578,12 @@ export default function Home() {
                 <BookOpen className="h-3.5 w-3.5" />
               </span>
               <span>
-                <span className="font-serif text-stone-700">Lexica</span> — the
-                ad-free English dictionary.
+                <span className="font-serif text-stone-700">Lexica</span> — an
+                English dictionary.
               </span>
             </div>
             <span className="text-xs">
-              No ads. No tracking. No popups. Dictionary data © Merriam-Webster Inc. and Wiktionary contributors (CC BY-SA).
+              Dictionary data © Merriam-Webster Inc. and Wiktionary contributors (CC BY-SA).
             </span>
           </div>
         </div>
@@ -1059,8 +1055,7 @@ function EmptyState({ onPick }: { onPick: (word: string) => void }) {
       </div>
       <h2 className="font-serif text-2xl text-stone-800">Try a word to begin</h2>
       <p className="mt-2 text-stone-600 max-w-md mx-auto">
-        Every lookup pulls real entries from authoritative English
-        dictionaries. Pick one of these to start:
+        Choose a word below or search for another.
       </p>
       <div className="mt-6 flex flex-wrap gap-2 justify-center max-w-xl mx-auto">
         {suggestions.map((w) => (

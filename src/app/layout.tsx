@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     "apple-mobile-web-app-capable": "yes",
   },
   description:
-    "A clean, ad-free English dictionary. Look up definitions, IPA pronunciations, etymology, synonyms, antonyms, and a daily featured word — no ads, no tracking, no clutter.",
+    "Definitions, IPA pronunciation, word origins, synonyms, antonyms, and a daily word.",
   keywords: [
     "dictionary",
     "ad-free",
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Lexica — The Ad-Free Dictionary",
-    description: "A clean, ad-free English dictionary.",
+    description: "An English dictionary with definitions, pronunciation, origins, and related words.",
     siteName: "Lexica",
     type: "website",
     images: [
@@ -74,7 +74,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Lexica — The Ad-Free Dictionary",
-    description: "A clean, ad-free English dictionary.",
+    description: "An English dictionary with definitions, pronunciation, origins, and related words.",
     images: ["/og-image.png"],
   },
 };
